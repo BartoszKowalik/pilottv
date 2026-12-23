@@ -3,11 +3,17 @@ package pl.pilottv.net
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkAddress
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.net.Inet4Address
@@ -36,6 +42,33 @@ object NetUtils {
         }
         return null
     }
+
+    /** Czy telefon jest w sieci lokalnej (Wi-Fi albo Ethernet, bez VPN). Najpierw stan bieżący, potem zmiany. */
+    fun localNetworkAvailable(context: Context): Flow<Boolean> = callbackFlow {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        // Bez sieci system nie wywołuje callbacku, więc stan początkowy sprawdzamy sami.
+        trySend(localIpv4(context) != null)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private val networks = mutableSetOf<Network>()
+
+            override fun onAvailable(network: Network) {
+                networks += network
+                trySend(true)
+            }
+
+            override fun onLost(network: Network) {
+                networks -= network
+                trySend(networks.isNotEmpty())
+            }
+        }
+        // Dwa typy sieci oznaczają „jeden z nich”. NetworkRequest domyślnie pomija VPN i nie wymaga internetu.
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        cm.registerNetworkCallback(request, callback)
+        awaitClose { cm.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
 
     /** Pierwsze trzy oktety adresu, np. "192.168.1". Skanujemy zawsze /24. */
     fun subnetPrefix(context: Context): String? {

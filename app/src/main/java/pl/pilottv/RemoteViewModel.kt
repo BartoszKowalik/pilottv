@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.merge
@@ -153,6 +154,15 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private var pairingIp: String? = null
     private var pairingName: String? = null
 
+    /** Telefon nie jest w sieci Wi-Fi (ani Ethernet), więc nie może się połączyć z urządzeniami. */
+    private val _noWifi = MutableStateFlow(false)
+    val noWifi: StateFlow<Boolean> = _noWifi.asStateFlow()
+
+    /** Czy pokazać okno z prośbą o włączenie Wi-Fi. */
+    private val _wifiPrompt = MutableStateFlow(false)
+    val wifiPrompt: StateFlow<Boolean> = _wifiPrompt.asStateFlow()
+
+    private var networkJob: Job? = null
     private var started = false
     private var tvJob: Job? = null
     private var atvJob: Job? = null
@@ -163,10 +173,39 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun onStart() {
         started = true
         restartConnection()
+        watchNetwork()
+    }
+
+    /** Bez Wi-Fi pokazuje prośbę, a po powrocie sieci od razu łączy ponownie. */
+    private fun watchNetwork() {
+        networkJob?.cancel()
+        networkJob = viewModelScope.launch {
+            NetUtils.localNetworkAvailable(getApplication()).collectLatest { available ->
+                if (available) {
+                    val wasMissing = _noWifi.value
+                    _noWifi.value = false
+                    _wifiPrompt.value = false
+                    if (wasMissing) restartConnection()
+                } else {
+                    // Krótka przerwa (np. zmiana punktu dostępowego) nie pokazuje okna.
+                    delay(NO_WIFI_DELAY_MS)
+                    _noWifi.value = true
+                    _wifiPrompt.value = true
+                }
+            }
+        }
+    }
+
+    fun dismissWifiPrompt() {
+        _wifiPrompt.value = false
     }
 
     fun onStop() {
         started = false
+        networkJob?.cancel()
+        networkJob = null
+        _noWifi.value = false
+        _wifiPrompt.value = false
         tvJob?.cancel()
         atvJob?.cancel()
         tvJob = null
@@ -625,6 +664,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         const val LG_PORT = 3000
         const val MIN_BACKOFF_MS = 1_000L
         const val MAX_BACKOFF_MS = 15_000L
+        const val NO_WIFI_DELAY_MS = 1_500L
         const val WAKE_RETRY_WINDOW_MS = 30_000L
         const val BAD_IP_MESSAGE = "Niepoprawny adres IP. Przykład: 192.168.1.50"
         val STOP_ENDS = setOf(SessionEnd.DENIED, SessionEnd.CERT_CHANGED, SessionEnd.NOT_PAIRED, SessionEnd.BAD_ADDRESS)

@@ -2,12 +2,18 @@
 
 Notatki robocze Claude. Aktualizowane po każdym kroku. Założenia projektu: [PLAN.md](PLAN.md).
 
-Ostatnia aktualizacja: 2026-11-15
+Ostatnia aktualizacja: 2026-12-23
 
 ## Teraz
 - Wydanie `v0.7.2` opublikowane: https://github.com/BartoszKowalik/pilottv/releases/tag/v0.7.2 (pliki `pilot-tv-v0.7.2.apk`, `pilot-tv-helper-v0.7.2.apk`). CI dla taga: `build` i `release` – sukces. Nowe zadanie `release` (7.9) działa.
 - Czekamy na testy użytkownika na urządzeniach (lista niżej).
 - 2026-11-15: commit `f54cc0f` na `main` (push za zgodą): poprawka tekstu telefon → dekoder, czyszczenie wklejonego tekstu (nowe linie, spacje na końcach), lista ostatnich tekstów w arkuszu klawiatury (do 6, zapis po „Zatwierdź”, nowy klucz DataStore `recent_texts`, krzyżyk usuwa). CI `main`: sukces. Tag `v0.7.3` (z adnotacją) wysłany, CI dla taga: sukces, wydanie https://github.com/BartoszKowalik/pilottv/releases/tag/v0.7.3 z 2 plikami APK.
+
+### Brak Wi-Fi w telefonie (2026-12-23) – w v0.7.4
+- Bez sieci Wi-Fi/Ethernet przez 1,5 s: okno „Włącz Wi-Fi” (przycisk otwiera panel systemowy) i status w nagłówku z przyciskiem „Włącz”.
+- Okno pojawia się przy każdym wejściu do aplikacji bez Wi-Fi. Po powrocie sieci znika, a aplikacja od razu łączy ponownie.
+- Pliki: `net/NetUtils.kt` (`localNetworkAvailable`), `RemoteViewModel.kt` (`watchNetwork`), `ui/WifiDialog.kt`, `ui/RemoteScreen.kt`, `MainActivity.kt`.
+- [ ] Test: start bez Wi-Fi, włączenie z okna, „Nie teraz”, wyłączenie Wi-Fi w trakcie pracy.
 
 ### Tekst na dekoderze – ustalenia (test na dekoderze 2026-11-15, Downloader)
 - Dekoder odrzucał każde wstawienie: logcat `AtvRemote.ImeFeature: Ignoring edit, the input field has changed from 1 to 94`.
@@ -64,7 +70,7 @@ Ostatnia aktualizacja: 2026-11-15
 
 ## Otwarte sprawy
 - Poprzednie tagi są lekkie (lightweight), `v0.7.2` jest z adnotacją. Bez wpływu na CI.
-- `PROJECT.md` jest nieśledzony w git (decyzja użytkownika, czy go dodać).
+- `PROJECT.md` jest w git od commitu `cf05922` (2026-11-18).
 - Lista „Do zrobienia” w [PLAN.md](PLAN.md) – bez zmian w tej wersji.
 
 ## Dziennik

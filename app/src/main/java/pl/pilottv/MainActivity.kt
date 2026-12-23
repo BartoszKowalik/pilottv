@@ -26,6 +26,7 @@ import pl.pilottv.ui.PilotTheme
 import pl.pilottv.ui.isDark
 import pl.pilottv.ui.RemoteScreen
 import pl.pilottv.ui.SetupScreen
+import pl.pilottv.ui.WifiDialog
 
 class MainActivity : ComponentActivity() {
 
@@ -87,6 +88,9 @@ private fun PilotApp(vm: RemoteViewModel) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         return
     }
+
+    val wifiPrompt by vm.wifiPrompt.collectAsStateWithLifecycle()
+    if (wifiPrompt) WifiDialog(onDismiss = vm::dismissWifiPrompt)
 
     val hasDevice = configState.hasAnyDevice
     // Po „Zapomnij” ostatniego urządzenia wybór nowego ma od razu wrócić do pilota.

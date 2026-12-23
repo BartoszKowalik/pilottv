@@ -106,6 +106,7 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
     val atvState by vm.atvState.collectAsStateWithLifecycle()
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
+    val noWifi by vm.noWifi.collectAsStateWithLifecycle()
     val target = resolveTarget(prefs.target, config)
     val state = if (target == Target.DECODER) atvState else tvState
     val title = when (target) {
@@ -203,11 +204,13 @@ fun RemoteScreen(vm: RemoteViewModel, onOpenSettings: () -> Unit) {
             Header(
                 title = title,
                 state = state,
+                noWifi = noWifi && state != TvState.Connected,
                 appName = currentApp?.let { pkg -> shortcuts.firstOrNull { it.packageName == pkg }?.name },
                 touchpad = prefs.touchpad,
                 onToggleTouchpad = { vm.setTouchpad(!prefs.touchpad) },
                 onOpenSettings = onOpenSettings,
                 onRetry = vm::restartConnection,
+                onEnableWifi = { openWifiSettings(context) },
                 onRepair = if (target == Target.TV) vm::resetPairing else onOpenSettings,
             )
             if (config.tv != null && config.atv != null) {
@@ -481,11 +484,13 @@ private fun MediaKeys(a: RemoteActions) {
 private fun Header(
     title: String,
     state: TvState,
+    noWifi: Boolean,
     appName: String?,
     touchpad: Boolean,
     onToggleTouchpad: () -> Unit,
     onOpenSettings: () -> Unit,
     onRetry: () -> Unit,
+    onEnableWifi: () -> Unit,
     onRepair: () -> Unit,
 ) {
     // Komunikat to druga linia pod nazwą. Wiersz ma stałą wysokość (jak ikony),
@@ -506,7 +511,11 @@ private fun Header(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (state == TvState.Connected && appName != null) "Połączono · $appName" else statusText(state),
+                when {
+                    noWifi -> "Telefon nie ma Wi-Fi."
+                    state == TvState.Connected && appName != null -> "Połączono · $appName"
+                    else -> statusText(state)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -514,6 +523,7 @@ private fun Header(
             )
         }
         when {
+            noWifi -> TextButton(onClick = onEnableWifi) { Text("Włącz") }
             state is TvState.Failed && state.reason == SessionEnd.CERT_CHANGED ->
                 TextButton(onClick = onRepair) { Text("Sparuj") }
             state is TvState.Failed && state.reason == SessionEnd.NOT_PAIRED ->
